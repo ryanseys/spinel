@@ -3221,6 +3221,8 @@ int emit_op_method_receiver(Compiler *c, const BopCtx *x, Buf *b);
 int emit_op_method_arity(Compiler *c, const BopCtx *x, Buf *b);
 int emit_op_proc_parameters(Compiler *c, const BopCtx *x, Buf *b);
 int emit_op_proc_source_location(Compiler *c, const BopCtx *x, Buf *b);
+void emit_proc_source_open(Buf *b);
+void emit_proc_source_close(Compiler *c, int lit, Buf *b);
 /* String row emitters (codegen_call_recv.c) */
 int emit_op_str_set_n(Compiler *c, const BopCtx *x, Buf *b);
 int emit_op_str_affix_any(Compiler *c, const BopCtx *x, Buf *b);

@@ -23,7 +23,7 @@
 #include "sp_alloc.h"   /* sp_PolyArray, sp_box_sym, sp_box_poly_array, sp_raise_cls */
 #include "sp_string.h"  /* sp_box_str_new */
 
-typedef struct sp_Proc { void *fn; void *cap; void (*cap_scan)(void *); sp_int arity; sp_bool lambda_p; sp_int param_count; const sp_sym *param_kinds; const sp_sym *param_names; sp_bool frozen; /* Object#freeze observed (sp_gc_alloc zero-fills) */ void *origin; /* dup/clone lineage root for Proc#== (NULL: self is the root) */ sp_int ie_cls; } sp_Proc;
+typedef struct sp_Proc { void *fn; void *cap; void (*cap_scan)(void *); sp_int arity; sp_bool lambda_p; sp_int param_count; const sp_sym *param_kinds; const sp_sym *param_names; sp_bool frozen; /* Object#freeze observed (sp_gc_alloc zero-fills) */ void *origin; /* dup/clone lineage root for Proc#== (NULL: self is the root) */ sp_int ie_cls; const char *src_file; /* the literal's #source_location file, a frozen literal; NULL for nil */ sp_int src_line; } sp_Proc;
 /* arity: the count this accumulator realizes at -- Proc#curry(n)'s n, else
    the target's required-parameter count (CRuby's min arity, so a variadic
    base realizes on its first call). Carried here so a curry that travels
@@ -57,6 +57,11 @@ static inline sp_Proc *sp_proc_root(sp_Proc *p) { return (p && p->origin) ? (sp_
 void sp_Proc_scan(void *p);
 sp_Proc *sp_proc_new_meta(void *fn, void *cap, void (*cap_scan)(void *), sp_int arity, sp_bool lambda_p, sp_int param_count, const sp_sym *param_kinds, const sp_sym *param_names);
 sp_Proc *sp_proc_dup(sp_Proc *p, int keep_frozen);
+/* Stamp a proc literal's #source_location: the block's file (a frozen
+   literal) and line. A dup or clone copies them; a proc no literal makes
+   (Symbol#to_proc, Method#to_proc, Hash#to_proc, curry) keeps NULL:
+   sp_proc_source_location answers a Method's from its Method, else nil. */
+static inline sp_Proc *sp_proc_at(sp_Proc *p, const char *file, sp_int line) { p->src_file = file; p->src_line = line; return p; }
 sp_Proc *sp_proc_new(void *fn, void *cap, void (*cap_scan)(void *));
 sp_int sp_proc_arity(sp_Proc *p);
 sp_bool sp_proc_lambda_p(sp_Proc *p);
