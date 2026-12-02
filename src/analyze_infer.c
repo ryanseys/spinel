@@ -4144,6 +4144,9 @@ static int infer_poly_operand_call(Compiler *c, int id, const NodeTable *nt, con
       if (argc == 0 && sp_streq(name, "lambda?")) { *out = an_poly_concrete(c, id, name, TY_BOOL); return 1; }
       if (argc == 0 && sp_streq(name, "parameters")) { *out = an_poly_concrete(c, id, name, TY_POLY_ARRAY); return 1; }
       if (argc == 0 && sp_streq(name, "curry")) { *out = an_poly_concrete(c, id, name, TY_CURRY); return 1; }
+      /* #source_location of a boxed Proc or Method: an Array, or nil where
+         nothing stamped one, so it stays boxed (emit_poly_call) */
+      if (argc == 0 && sp_streq(name, "source_location")) { *out = an_poly_concrete(c, id, name, TY_POLY); return 1; }
       /* the count form too, but not where a reopened Object or Kernel has a
          curry, which answers for every receiver the Proc arm does not */
       if (argc == 1 && nt_kind(nt, argv[0]) != NK_SplatNode && sp_streq(name, "curry") &&

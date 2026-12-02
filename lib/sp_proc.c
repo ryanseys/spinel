@@ -22,9 +22,9 @@ sp_Proc *sp_proc_dup(sp_Proc *p, int keep_frozen) {
 sp_Proc *sp_proc_new(void *fn, void *cap, void (*cap_scan)(void *)) { return sp_proc_new_meta(fn, cap, cap_scan, 0, FALSE, 0, NULL, NULL); }
 sp_int sp_proc_arity(sp_Proc *p) { return p ? p->arity : 0; }
 sp_bool sp_proc_lambda_p(sp_Proc *p) { return p ? p->lambda_p : FALSE; }
-/* Proc#inspect: CRuby prints "#<Proc:0xADDR file:line (lambda)>"; the
-   source location is not tracked, so the address form (+ lambda marker) is
-   the best-effort rendering. */
+/* Proc#inspect: CRuby prints "#<Proc:0xADDR file:line (lambda)>"; this
+   prints the address form (+ lambda marker) without the file:line, which
+   the proc carries for #source_location (src_file, src_line). */
 const char *sp_proc_inspect(sp_Proc *p) {SP_GC_ROOT(p);
   if (!p) return SPL("nil");
   return sp_sprintf(p->lambda_p ? "#<Proc:0x%016llx (lambda)>" : "#<Proc:0x%016llx>",

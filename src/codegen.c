@@ -12209,6 +12209,7 @@ static void emit_proc_literal_here(Compiler *c, int create, Buf *b) {
   if (bs_moved) comp_scope_move_end();
 
   if (ie_mark >= 0 || rself) buf_puts(b, "({ sp_Proc *_pie = ");
+  emit_proc_source_open(b);
   if (ncap == 0 && !cap_self && !rself_boxed && !ie_fb && !cap_cls && !ret_proc && !brk_blk) {
     buf_printf(b, "sp_proc_new_meta((void *)_proc_%s, NULL, NULL, %d, %s, %d, %s)",
                pid, meta_arity, is_lambda ? "TRUE" : "FALSE", meta_count, meta_args);
@@ -12257,6 +12258,7 @@ static void emit_proc_literal_here(Compiler *c, int create, Buf *b) {
     buf_printf(b, "sp_proc_new_meta((void *)_proc_%s, _capv_%s, _proc_cap_scan_%s, %d, %s, %d, %s)",
                pid, pid, pid, meta_arity, is_lambda ? "TRUE" : "FALSE", meta_count, meta_args);
   }
+  emit_proc_source_close(c, create, b);
   if (ie_mark >= 0 || rself) buf_printf(b, "; _pie->ie_cls = %d; _pie; })", ie_mark >= 0 ? ie_mark + 1 : -rself);
 
   free(params.v); free(used.v); free(locals.v); free(caps.v); free(rself_src.p);

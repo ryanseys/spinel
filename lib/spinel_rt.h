@@ -13772,6 +13772,20 @@ static sp_PolyArray *sp_bm_source_location(sp_BoundMethod *m) {
   sp_PolyArray_push(a, sp_box_int(m->src_line));
   return a;
 }
+/* Proc#source_location from the file and line its literal stamped
+   (sp_proc_at); a Method's proc (its capture the Method, scanned by
+   sp_method_proc_scan) answers the Method's def, as CRuby's does; nil for
+   any other proc no literal made */
+static sp_PolyArray *sp_proc_source_location(sp_Proc *p) {
+  if (p && !p->src_file && p->cap_scan == sp_method_proc_scan && p->cap)
+    return sp_bm_source_location((sp_BoundMethod *)p->cap);
+  if (!p || !p->src_file) return NULL;
+  SP_GC_ROOT(p);
+  sp_PolyArray *a = sp_PolyArray_new(); SP_GC_ROOT(a);
+  sp_PolyArray_push(a, sp_box_str_new(p->src_file));
+  sp_PolyArray_push(a, sp_box_int(p->src_line));
+  return a;
+}
 /* #parameters from the list the bind site stamped (sp_BoundMethod.params):
    [kind] or [kind, name] per entry */
 static sp_PolyArray *sp_bm_parameters(sp_BoundMethod *m) {

@@ -6591,6 +6591,10 @@ static int emit_complex_rational_call(Compiler *c, int id, Buf *b) {
       buf_puts(b, "sp_curry_to_proc("); emit_expr(c, recv, b); buf_puts(b, ")");
       return 1;
     }
+    if (crt == TY_CURRY && argc == 0 && sp_streq(name, "source_location")) {
+      buf_puts(b, "({ (void)("); emit_expr_for_effect(c, recv, b); buf_puts(b, "); sp_box_nil(); })");
+      return 1;
+    }
     if (crt == TY_CURRY && argc == 0 && sp_streq(name, "parameters")) {
       /* a curried proc's parameters are CRuby's [[:rest]], whatever the base.
          The sym table is sealed by now, so :rest interns at run time. */
@@ -7606,6 +7610,23 @@ static int emit_poly_builtin_method(Compiler *c, int id, Buf *b) {
                   " ? sp_bm_parameters((sp_BoundMethod *)_t%d.v.p)"
                   " : (sp_PolyArray *)(sp_raise_nomethod(sp_nomethod_msg(\"parameters\", _t%d)), (void *)0); })",
                tv, tv, tv, tv, comp_sym_intern(c, "req"), comp_sym_intern(c, "opt"), tv, tv, tv, tv);
+    return 1;
+  }
+  /* #source_location of a Proc or Method read out of a poly slot: what its
+     literal or bind site stamped, nil where none did */
+  if (sp_streq(name, "source_location") && argc == 0) {
+    int tv = ++g_tmp;
+    int boxed = comp_ntype(c, id) == TY_POLY;
+    if (boxed) buf_puts(b, "sp_box_nullable_obj((void *)");
+    buf_printf(b, "({ sp_RbVal _t%d = ", tv); emit_expr(c, recv, b);
+    /* both readers allocate the pair: root the receiver across them */
+    buf_printf(b, "; SP_GC_ROOT_RBVAL(_t%d); _t%d.tag == SP_TAG_OBJ && _t%d.cls_id == SP_BUILTIN_PROC"
+                  " ? sp_proc_source_location((sp_Proc *)_t%d.v.p)"
+                  " : _t%d.tag == SP_TAG_OBJ && _t%d.cls_id == SP_BUILTIN_METHOD"
+                  " ? sp_bm_source_location((sp_BoundMethod *)_t%d.v.p)"
+                  " : (sp_PolyArray *)(sp_raise_nomethod(sp_nomethod_msg(\"source_location\", _t%d)), (void *)0); })",
+               tv, tv, tv, tv, tv, tv, tv, tv);
+    if (boxed) buf_puts(b, ", SP_BUILTIN_POLY_ARRAY)");
     return 1;
   }
   /* parameters(lambda: true/false/nil) on a boxed Proc, where the call is

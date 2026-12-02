@@ -706,9 +706,44 @@ int emit_op_proc_parameters(Compiler *c, const BopCtx *x, Buf *b) {
   return 0;
 }
 
+/* The node a proc literal's #source_location names: a lambda's own `->`,
+   else its block, which CRuby places at the block's `{` or `do` (a
+   `k(1,\n 2) do end` block stands on the second line, not the call's). */
+static int proc_literal_pos_node(const NodeTable *nt, int lit) {
+  NodeKind k = nt_kind(nt, lit);
+  if (k == NK_LambdaNode || k == NK_BlockNode) return lit;
+  int blk = nt_ref(nt, lit, "block");
+  return blk >= 0 && nt_kind(nt, blk) == NK_BlockNode ? blk : lit;
+}
+
+/* Where proc literal lit stands for #source_location: 1 and its file and
+   line, or 0 for a block the compiler wrote for `&:name`, `&hash` or
+   `:name.to_proc`, which stands at no line of the program; CRuby's Proc
+   there has no source_location (nil). */
+static int proc_literal_source_pos(const NodeTable *nt, int lit, const char **file, int *line) {
+  int pn = proc_literal_pos_node(nt, lit);
+  node_source_pos(nt, pn, file, line);
+  return *line > 0 && !nt_int(nt, pn, "sym_proc_block", 0);
+}
+
+/* Wrap the boxing of proc literal lit (emitted by the caller between the
+   two halves) so the proc carries its #source_location, which a read of a
+   proc that reached it through a parameter, a container or a copy answers
+   at run time (sp_proc_source_location). */
+void emit_proc_source_open(Buf *b) { buf_puts(b, "sp_proc_at("); }
+void emit_proc_source_close(Compiler *c, int lit, Buf *b) {
+  const char *fn; int nl;
+  if (!proc_literal_source_pos(c->nt, lit, &fn, &nl)) { buf_puts(b, ", NULL, (sp_int)0)"); return; }
+  buf_puts(b, ", ");
+  emit_source_path_literal(b, fn);
+  buf_printf(b, ", (sp_int)%d)", nl);
+}
+
 /* Proc#source_location: [file, line] of the proc's literal. The receiver is
    the literal itself, or a local whose every same-scope write is one proc
-   literal -- then that literal's definition site answers (#2649, #2720). */
+   literal -- then that literal's definition site answers (#2649, #2720).
+   Any other Proc answers what its literal stamped on it, or nil for one no
+   literal made (Symbol#to_proc, Method#to_proc, curry). */
 int emit_op_proc_source_location(Compiler *c, const BopCtx *x, Buf *b) {
   const NodeTable *nt = c->nt;
   int recv = x->recv;
@@ -729,12 +764,13 @@ int emit_op_proc_source_location(Compiler *c, const BopCtx *x, Buf *b) {
       lit = val;
     }
   }
+  const char *fn; int nl;
+  if (lit >= 0 && !proc_literal_source_pos(nt, lit, &fn, &nl)) {
+    buf_puts(b, "({ (void)("); emit_expr_for_effect(c, recv, b);
+    buf_puts(b, "); (sp_PolyArray *)NULL; })");
+    return 1;
+  }
   if (lit >= 0) {
-    int nl = (int)nt_int(nt, lit, "node_line", 0);
-    int nf = (int)nt_int(nt, lit, "node_file", 0);
-    const char *fn = nt_file_path(nt, nf);
-    if (!fn) fn = nt->source_file;
-    if (!fn) fn = "?";
     int ta = ++g_tmp;
     buf_printf(b, "({ (void)("); emit_expr_for_effect(c, recv, b);
     buf_printf(b, "); sp_PolyArray *_t%d = sp_PolyArray_new(); SP_GC_ROOT(_t%d);", ta, ta);
@@ -743,7 +779,10 @@ int emit_op_proc_source_location(Compiler *c, const BopCtx *x, Buf *b) {
     buf_printf(b, " _t%d; })", ta);
     return 1;
   }
-  return 0;
+  buf_puts(b, "sp_proc_source_location(");
+  emit_expr(c, recv, b);
+  buf_puts(b, ")");
+  return 1;
 }
 
 /* Method#unbind: the same target with no self, re-rendered as an
