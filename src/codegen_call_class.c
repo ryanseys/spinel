@@ -2757,8 +2757,12 @@ int emit_call_cmethod_arms(Compiler *c, int id, Buf *b, const NodeTable *nt, con
             else {
               /* An overflow-promoted integer (e.g. a backoff computed by
                  repeated *2) arrives as sp_Bigint*. Narrow it to the C
-                 integer the FFI arg expects, not the pointer value. */
-              buf_puts(&call_buf, "(("); buf_puts(&call_buf, ffi_c_type(spec)); buf_puts(&call_buf, ")sp_bigint_to_int(");
+                 integer the FFI arg expects, not the pointer value. A 64-bit
+                 one takes the whole value, and one past its range is the
+                 ffi gem's RangeError, not its low 64 bits. */
+              FfiInt64Kind k64 = ffi_spec_int64(spec);
+              buf_puts(&call_buf, "(("); buf_puts(&call_buf, ffi_c_type(spec));
+              buf_puts(&call_buf, k64 == FFI_U64 ? ")sp_ffi_u64_of_big(" : k64 == FFI_I64 ? ")sp_ffi_i64_of_big(" : ")sp_bigint_to_int(");
               emit_expr(c, argv[ai], &call_buf); buf_puts(&call_buf, "))");
             }
           }
@@ -2867,9 +2871,16 @@ int emit_call_cmethod_arms(Compiler *c, int id, Buf *b, const NodeTable *nt, con
           if (bytes) buf_puts(b, ")");
         }
         else {
-          /* numeric / bool: cast to sp_int or sp_float */
+          /* numeric / bool: cast to sp_int or sp_float; a 64-bit integer
+             the Integer does not hold (ffi_ret_to_ty typed the call boxed)
+             answers an Integer, or a Bignum past the word */
           int ffi_ret_is_float = (sp_streq(ret_spec, "float") || sp_streq(ret_spec, "double"));
-          if (ffi_ret_is_float) {
+          if (ffi_int64_boxes(ret_spec)) {
+            buf_printf(b, "%s((%s)(%s))",
+                       ffi_spec_int64(ret_spec) == FFI_U64 ? "sp_box_u64" : "sp_box_i64",
+                       ffi_c_type(ret_spec), call_buf.p);
+          }
+          else if (ffi_ret_is_float) {
             buf_puts(b, "((sp_float)("); buf_puts(b, call_buf.p); buf_puts(b, "))");
           }
           else {
