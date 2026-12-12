@@ -887,6 +887,9 @@ static void emit_poly_user_arm_call(Compiler *c, int id, const PolyUserArgs *U, 
   cg_self_unbind(sv_sb);
   emit_poly_arm_block_arg(c, id, &c->scopes[mi], mi, blk_tmp2, &cb);
   buf_puts(&cb, ")");
+  /* the same build in another arm moves ahead of the dispatch (ArmShare) */
+  Buf alt_cb = {0};
+  int grp = U->share && pdpre.len > 0 ? arm_share_offer(c, U->share, pdpre.p, cb.p ? cb.p : "", &alt_cb) : -1;
   if (pdpre.len > 0) {
     /* the bindings and the call in one statement expression, so the
        arm stays a single expression for the boxing below */
@@ -900,6 +903,14 @@ static void emit_poly_user_arm_call(Compiler *c, int id, const PolyUserArgs *U, 
   if (proc >= 0) ret = repr_method_ret_ty(callee);
   int convert = emit_poly_user_arm_n(c, id, k, cb.p, ret, callee, U->ret, U->tr,
                                      plan_slot_oint(c, id, U->ret), U->is_setter_val, b);
+  if (grp >= 0) {
+    U->share->cur_group = grp;
+    U->share->cur_alt.len = 0;
+    if (U->share->cur_alt.p) U->share->cur_alt.p[0] = 0;
+    emit_poly_user_arm_n(c, id, k, alt_cb.p, ret, callee, U->ret, U->tr,
+                         plan_slot_oint(c, id, U->ret), U->is_setter_val, &U->share->cur_alt);
+  }
+  free(alt_cb.p);
   free(cb.p);
   if (g_plan_check) pa_observe(proc >= 0 ? PA_PROC_FORM : PA_USER, k, mi, ret, convert);
 }
@@ -1020,13 +1031,39 @@ void emit_poly_user_arms_n(Compiler *c, int id, const char *name, const PolyUser
   if (g_plan_check) cplan_served("poly-user-n");
   ArmText *at = NULL;
   int nat = 0, cat = 0;
+  /* per arm, its shared build's group (or -1) and its text reading that build */
+  int *grp = NULL; char **alt = NULL; int galt = 0;
   for (int i = 0; i < n; i++) {
     int k = arms[i].key;
     if (cls_fact_excludes(c, recv, k)) continue;
     if (g_poly_user_arm_skip && g_poly_user_arm_skip[k]) continue;
     at = arm_text_next(at, &nat, &cat, k);
+    if (U->share && galt < cat) {
+      grp = sp_xrealloc(grp, sizeof *grp * (size_t)cat);
+      alt = sp_xrealloc(alt, sizeof *alt * (size_t)cat);
+      galt = cat;
+    }
+    if (U->share) { grp[nat - 1] = -1; alt[nat - 1] = NULL; U->share->cur_group = -1; }
     emit_poly_user_arm_n_plan(c, id, name, U, &arms[i], &at[nat - 1].t);
+    if (U->share && U->share->cur_group >= 0) {
+      grp[nat - 1] = U->share->cur_group;
+      alt[nat - 1] = strdup(U->share->cur_alt.p ? U->share->cur_alt.p : "");
+    }
   }
+  /* a build two arms or more share is written once, ahead of the dispatch */
+  if (U->share) {
+    for (int g = 0; g < U->share->ng; g++)
+      if (U->share->g[g].uses >= 2) arm_share_emit(U->share, g);
+    for (int i = 0; i < nat; i++) {
+      if (grp[i] >= 0 && U->share->g[grp[i]].uses >= 2) {
+        free(at[i].t.p);
+        at[i].t.p = alt[i]; at[i].t.len = strlen(alt[i]); at[i].t.cap = at[i].t.len + 1;
+        alt[i] = NULL;
+      }
+      free(alt[i]);
+    }
+  }
+  free(grp); free(alt);
   arm_texts_flush(at, nat, b);
   free(at);
   free(arms);
