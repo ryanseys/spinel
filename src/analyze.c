@@ -20013,7 +20013,8 @@ static void desugar_gem_find_files(Compiler *c) {
         if (path[i] == '/') hit = gem_glob_names(g, pl, star + 1, path + i + 1, fl - i - 1);
       if (!hit) continue;
       int s = nt_new_node(nt, "StringNode");
-      nt_node_set_str(nt, s, "content", path);
+      char mapped[SP_OUT_PATH_MAX];
+      nt_node_set_str(nt, s, "content", codegen_out_path(path, mapped, sizeof mapped));
       nt_node_set_int(nt, s, "node_line", nt_int(nt, id, "node_line", 0));
       nt_node_set_int(nt, s, "node_file", nt_int(nt, id, "node_file", 0));
       els[ne++] = s;

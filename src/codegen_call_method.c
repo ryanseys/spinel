@@ -1572,7 +1572,8 @@ static void method_desc_table(Compiler *c, const void *ud, int tbr, Buf *b) {
         buf_printf(&d, "%s(%s)", method_desc_inspect_name(c, arms[i].cls), method_desc_class_name(c, own));
       else buf_puts(&d, method_desc_inspect_name(c, own));
       buf_printf(&d, "#%s(%s)", sym, arms[i].kind == CP_CARM_WRITER ? "_" : "");
-      if (ln > 0) buf_printf(&d, " %s:%d", file, ln);
+      char mapped[SP_OUT_PATH_MAX];
+      if (ln > 0) buf_printf(&d, " %s:%d", codegen_out_path(file, mapped, sizeof mapped), ln);
       buf_puts(&d, ">");
       emit_str_literal(b, d.p);
       free(d.p);

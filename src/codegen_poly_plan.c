@@ -1220,8 +1220,9 @@ void emit_poly_obj_default_class_guard(Compiler *c, int id, const char *name, in
      the program's method, as in CRuby) */
   if (is_record_block_self_cmethod(name) && nt_ref(c->nt, id, "block") < 0 && cls_record_obj_fallback(c, id, name)) return;
   int ln; const char *file = unsup_pos(c, id, &ln);
+  char mapped[SP_OUT_PATH_MAX];
   buf_printf(b, "if (_t%d.tag == SP_TAG_CLASS) sp_raise_cls(\"NotImplementedError\", \"%s:%d: `%s` on a class value held in a boxed receiver is not supported by AOT compilation: CRuby answers it with Module's method, not the program's Object or Kernel def\"); ",
-             tv, file, ln, name);
+             tv, codegen_out_path(file, mapped, sizeof mapped), ln, name);
 }
 
 /* See codegen_internal.h. */

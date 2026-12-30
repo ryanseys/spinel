@@ -2173,6 +2173,7 @@ void inline_splice_depth_reset(int d);
 typedef struct { const char *file; int line; const char *msg; } SpDiag;
 typedef struct { SpDiag *items; int n, cap; } CgDiagList;
 extern CgDiagList g_diag;
+void refusal_raise_text(const char *file, int line, const char *what, char *msg, size_t cap);
 void format_refusal_since(int first, char *msg, size_t cap);
 void discard_refusals(int first, int end);
 typedef struct {

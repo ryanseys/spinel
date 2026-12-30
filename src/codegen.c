@@ -22235,7 +22235,7 @@ static void emit_super_unsupported(Compiler *c, int id, const char *what, const 
   /* (a `&b` that hands on the method's own block runs nothing, and an inlined copy binds no C variable for it) */
   if (fe >= 0 && resolve_forwarded_block(c, blk) == blk) emit_block_arg_operand(c, id, fe, b);
   buf_puts(b, "\"");
-  { int ln; const char *file = unsup_pos(c, id, &ln); char at[600]; snprintf(at, sizeof at, "%s:%d: %s", file, ln, msg); emit_c_escaped(b, at); }
+  { int ln; const char *file = unsup_pos(c, id, &ln); char at[600]; refusal_raise_text(file, ln, msg, at, sizeof at); emit_c_escaped(b, at); }
   buf_printf(b, "\"; })), %s)", raise_tail_value_node(c, id));
 }
 /* Does the program have a Struct or Data whose hash Object's method, holding a guard class's, answers by its
@@ -22259,7 +22259,7 @@ void emit_hook_define_method(Compiler *c, int id, Buf *b) {
   for (int k = 0; k < an; k++)
     if (!order_operand_inert(c, id, av[k], 0)) emit_missing_operand(c, av[k], 0, b);
   buf_puts(b, "\"");
-  { int ln; const char *file = unsup_pos(c, id, &ln); char at[600]; snprintf(at, sizeof at, "%s:%d: %s", file, ln, msg); emit_c_escaped(b, at); }
+  { int ln; const char *file = unsup_pos(c, id, &ln); char at[600]; refusal_raise_text(file, ln, msg, at, sizeof at); emit_c_escaped(b, at); }
   buf_printf(b, "\"; })), %s)", raise_tail_value_node(c, id));
 }
 /* emit_super's arms BSUP_SAME, BSUP_FALSE, BSUP_FROZEN, BSUP_SELF and BSUP_KERNEL_ROW (comp_super_object_builtin). */
