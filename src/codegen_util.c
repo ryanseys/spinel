@@ -523,13 +523,25 @@ static void diag_record(const char *file, int line, const char *msg) {
   g_diag.items[g_diag.n].msg = sp_xstrdup(msg);
   g_diag.n++;
 }
+/* The message of the NotImplementedError a refusal raises at run time,
+   "FILE:LINE: what", FILE as the C writes it. The text of a construct the
+   parser has no node for names the file again (unsup_message). */
+void refusal_raise_text(const char *file, int line, const char *what, char *msg, size_t cap) {
+  char mapped[SP_OUT_PATH_MAX];
+  if (!file) file = "?";
+  const char *to = codegen_out_path(file, mapped, sizeof mapped);
+  const char *again = to != file ? strstr(what, file) : NULL;
+  int n = line > 0 ? snprintf(msg, cap, "%s:%d: ", to, line) : 0;
+  if (n < 0 || (size_t)n >= cap) return;
+  if (again) snprintf(msg + n, cap - (size_t)n, "%.*s%s%s", (int)(again - what), what, to, again + strlen(file));
+  else snprintf(msg + n, cap - (size_t)n, "%s", what);
+}
 /* A deferred method or statement reports the most recent refusal of its
    own attempt. A failed retry can also leave no new diagnostic. */
 void format_refusal_since(int first, char *msg, size_t cap) {
   if (g_diag.n <= first) { snprintf(msg, cap, "refused at compile time"); return; }
   const SpDiag *d = &g_diag.items[g_diag.n - 1];
-  if (d->line > 0) snprintf(msg, cap, "%s:%d: %s", d->file ? d->file : "?", d->line, d->msg);
-  else snprintf(msg, cap, "%s", d->msg);
+  refusal_raise_text(d->file, d->line, d->msg, msg, cap);
 }
 
 /* Drop [first, end), keeping any diagnostics of a successful finer retry. */
@@ -829,9 +841,11 @@ void unit_pragma_reset(Buf *dst) {
 /* --file-prefix-map OLD=NEW (any number of times, as the C compiler's
    -ffile-prefix-map): every source path the C holds -- a raise frame, a
    Proc's or a Method's location, __FILE__, __dir__, a #line, the backtrace's
-   file table -- goes through codegen_out_path, which replaces a leading OLD
-   with NEW; the last OLD given that matches is the one taken. With none
-   given the path is written as it is. */
+   file table, the load path and the files a computed require may name -- goes
+   through codegen_out_path, which replaces a leading OLD with NEW; the last
+   OLD given that matches is the one taken. With none given the path is
+   written as it is. The path in an eval's file name, "(eval at FILE:LINE)",
+   is mapped too. */
 typedef struct { char *old_p; char *new_p; } FilePrefixMap;
 static FilePrefixMap *g_fpm = NULL;
 static int g_fpm_n = 0;
@@ -853,10 +867,13 @@ int codegen_file_prefix_map_at(int i, const char **old_p, const char **new_p) {
 }
 const char *codegen_out_path(const char *path, char *buf, size_t sz) {
   if (!path || !g_fpm_n) return path;
+  static const char eval_at[] = "(eval at ";
+  const char *file = path;
+  while (!strncmp(file, eval_at, sizeof eval_at - 1)) file += sizeof eval_at - 1;   /* (an eval in an eval's text) */
   for (int i = g_fpm_n - 1; i >= 0; i--) {
     size_t ol = strlen(g_fpm[i].old_p);
-    if (strncmp(path, g_fpm[i].old_p, ol) != 0) continue;
-    snprintf(buf, sz, "%s%s", g_fpm[i].new_p, path + ol);
+    if (strncmp(file, g_fpm[i].old_p, ol) != 0) continue;
+    snprintf(buf, sz, "%.*s%s%s", (int)(file - path), path, g_fpm[i].new_p, file + ol);
     return buf;
   }
   return path;

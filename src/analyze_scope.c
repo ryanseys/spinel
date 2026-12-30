@@ -8,6 +8,7 @@
 #include "method_table_check.h"
 #include "sp_strtab.h"
 #include "ct_eval.h"
+#include "codegen.h"
 #include <stdint.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -3462,13 +3463,13 @@ static int header_reopen_raises(Compiler *c, int id) {
   int cp = nt_ref(nt, id, "constant_path");
   const char *leaf = cp >= 0 ? nt_str(nt, cp, "name") : NULL;
   if (!leaf) return 0;
-  char msg[700];
+  char msg[700], mapped[SP_OUT_PATH_MAX];
   const char *cls = "TypeError";
   int value = 0, fd = elab_header_clash(c, id, &value);
   if (fd >= 0) {
     const char *fp = nt_file_path(nt, (int)nt_int(nt, fd, "node_file", 0));
     snprintf(msg, sizeof msg, "%s is not a %s\n%s:%lld: previous definition of %s was here", leaf,
-             nt_kind(nt, id) == NK_ModuleNode ? "module" : "class", fp && *fp ? fp : "source.rb",
+             nt_kind(nt, id) == NK_ModuleNode ? "module" : "class", fp && *fp ? codegen_out_path(fp, mapped, sizeof mapped) : "source.rb",
              nt_int(nt, fd, "node_line", 0), leaf);
   }
   else if (nt_kind(nt, cp) == NK_ConstantPathNode && const_path_private(c, cp, msg, sizeof msg))
@@ -3483,7 +3484,7 @@ static int header_reopen_raises(Compiler *c, int id) {
       const char *kw = nt_kind(nt, id) == NK_ModuleNode ? "module" : "class";
       const char *fp = nt_file_path(nt, (int)nt_int(nt, mw, "node_file", 0));
       snprintf(msg, sizeof msg, "%s is not a %s\n%s:%lld: previous definition of %s was here", leaf, kw,
-               fp && *fp ? fp : "source.rb", nt_int(nt, mw, "node_line", 0), leaf);
+               fp && *fp ? codegen_out_path(fp, mapped, sizeof mapped) : "source.rb", nt_int(nt, mw, "node_line", 0), leaf);
       if (header_value_checked(c, id, mw, leaf, msg)) return 0;
       snprintf(msg, sizeof msg, "%s is not a %s: it is assigned a value on line %lld, and declared with %s on line %lld",
                leaf, kw, nt_int(nt, mw, "node_line", 0), kw, nt_int(nt, id, "node_line", 0));
@@ -4499,9 +4500,9 @@ static int walk_scope_class_or_mod(Compiler *c, int id, NodeKind ty_k, WalkCtx *
     if (real && ty_k == NK_ClassNode && cls_toplevel && is_builtin_module_const_name(real)) {
       /* (CRuby's TypeError where the header stands, with the line of the alias's write) */
       const char *fp = nt_file_path(c->nt, (int)nt_int(c->nt, alias, "node_file", 0));
-      char msg[700];
+      char msg[700], mapped[SP_OUT_PATH_MAX];
       snprintf(msg, sizeof msg, "%s is not a class\n%s:%lld: previous definition of %s was here", cname,
-               fp && *fp ? fp : "source.rb", nt_int(c->nt, alias, "node_line", 0), cname);
+               fp && *fp ? codegen_out_path(fp, mapped, sizeof mapped) : "source.rb", nt_int(c->nt, alias, "node_line", 0), cname);
       header_becomes_raise(c, id, "TypeError", msg);
       walk_scope_in(c, id, *wp);
       return 1;

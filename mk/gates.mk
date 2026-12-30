@@ -159,6 +159,14 @@ test-run: parse-warnings-test
 parse-warnings-test: $(SPINEL)
 	@tools/parse_warnings_check.sh
 
+# --file-prefix-map: a program built with a map of its source directory names
+# its files under the new path and holds the old one nowhere, and ffi_lib and
+# the compiler's messages keep it (tools/file_prefix_map_check.sh).
+.PHONY: file-prefix-map-test
+test-run: file-prefix-map-test
+file-prefix-map-test: $(SPINEL) $(SP_RT_LIB)
+	@SPINEL="$(SPINEL)" sh tools/file_prefix_map_check.sh
+
 # RUBY_PLATFORM is probed alike with MSYS_NO_PATHCONV=1 under SPINEL_SHELL
 # (tools/platform_probe_check.sh).
 .PHONY: platform-probe-test

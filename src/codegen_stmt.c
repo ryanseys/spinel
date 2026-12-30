@@ -16962,7 +16962,9 @@ void emit_synth_line_marker(Buf *b) {
    without the ".rb", and the bare features that name it (the parse found
    them by the compile-time rule for a literal require), or NULL for none. */
 void emit_file_feature(const NodeTable *nt, int f, Buf *b) {
-  const char *path = nt_str(nt, nt_root(nt, f), "file_path"), *bare = nt_str(nt, nt_root(nt, f), "bare_features");
+  char mapped[SP_OUT_PATH_MAX];
+  const char *path = codegen_out_path(nt_str(nt, nt_root(nt, f), "file_path"), mapped, sizeof mapped);
+  const char *bare = nt_str(nt, nt_root(nt, f), "bare_features");
   size_t len = strlen(path);
   if (len > 3 && !strcmp(path + len - 3, ".rb")) len -= 3;
   char *copy = strndup(path, len);
@@ -17005,7 +17007,8 @@ static void emit_load_set(Compiler *c, int id, Buf *b) {
   /* the requiring file's directory, for a require_relative */
   int rel = is_require_relative_name(nt_str(nt, id, "method"));
   buf_puts(b, ", ");
-  if (rel) emit_str_literal(b, nt_str(nt, id, "dir"));
+  char mapped[SP_OUT_PATH_MAX];
+  if (rel) emit_str_literal(b, codegen_out_path(nt_str(nt, id, "dir"), mapped, sizeof mapped));
   else buf_puts(b, "NULL");
   buf_printf(b, ", %d, 0, sp_Kernel_%s)", rel, mc(nt_str(nt, id, "method")));
 }
@@ -17019,18 +17022,19 @@ void emit_load_path_seed(Compiler *c, Buf *b) {
   if (!prog_load_path_seeded(nt)) return;
   const char *root = nt_str(nt, nt_root(nt, 0), "load_root"), *dirs = nt_str(nt, nt_root(nt, 0), "load_dirs");
   buf_puts(b, "    { static const char *const _lp[] = {");
+  char mapped[SP_OUT_PATH_MAX];
   int n = 0;
   for (const char *p = dirs; p && *p; ) {
     const char *e = strchr(p, '\n');
     char *one = strndup(p, e ? (size_t)(e - p) : strlen(p));
     if (!one) { fprintf(stderr, "spinel: out of memory\n"); exit(1); }
-    emit_str_literal(b, one);
+    emit_str_literal(b, codegen_out_path(one, mapped, sizeof mapped));
     buf_puts(b, ", ");
     free(one);
     n++;
     p = e ? e + 1 : p + strlen(p);
   }
-  emit_str_literal(b, root);
+  emit_str_literal(b, codegen_out_path(root, mapped, sizeof mapped));
   buf_printf(b, "}; sp_load_path_seed(_lp, %d, _lp[%d]); }\n", n + 1, n);
 }
 /* A require (#9898), as the runtime's
@@ -17058,7 +17062,10 @@ void emit_load_call(Compiler *c, int id, Buf *b) {
   if (is_load_how_set(how)) { emit_load_set(c, id, b); return; }
   buf_printf(b, "sp_Kernel_%s(", mc(nt_str(nt, id, "method")));
   if (is_load_how_missing(how)) {
-    emit_str_literal(b, nt_str(nt, id, "feature"));
+    /* (a path when it is absolute, else the name the program wrote) */
+    const char *feature = nt_str(nt, id, "feature");
+    char mapped[SP_OUT_PATH_MAX];
+    emit_str_literal(b, feature && feature[0] == '/' ? codegen_out_path(feature, mapped, sizeof mapped) : feature);
     buf_puts(b, ", NULL, NULL)");
   }
   else buf_printf(b, "NULL, &sp_loaded_%d, sp_file_%d_top)", f, f);

@@ -2118,7 +2118,8 @@ int emit_op_kernel_require(Compiler *c, const BopCtx *x, Buf *b) {
         if (esc_tilde) { dir[0] = '.'; dir[1] = '/'; }
         memcpy(dir + (esc_tilde ? 2 : 0), fp, dlen);
         dir[(esc_tilde ? 2 : 0) + dlen] = '\0';
-        emit_str_literal(b, dir);
+        char mapped[SP_OUT_PATH_MAX];
+        emit_str_literal(b, codegen_out_path(dir, mapped, sizeof mapped));
         free(dir);
       }
       else buf_puts(b, "NULL");

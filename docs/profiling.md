@@ -442,3 +442,26 @@ error is reported at the generated file. The file's `# spinel: defer-refusals`
 comment (docs/limitations.md) also still applies: the lines under a marker
 defer their refusals as the `.rb` they are in does, whatever file the marker
 names.
+
+## Source paths without the build directory
+
+A program names the files it was built from: in `__FILE__`, `__dir__` and
+`$LOAD_PATH`, in `source_location` and the text of a Method, in warnings, error
+messages and backtraces, and in the `#line` directives of its C.
+`--file-prefix-map OLD=NEW` writes NEW for OLD at the start of each of these
+paths, as `-ffile-prefix-map` does in GCC and Clang:
+
+```
+spinel --file-prefix-map "$(pwd -P)=/app" app.rb
+```
+
+The option may be repeated, and the last map that matches wins. OLD is compared
+as it is given, and a required file is named by its real path, so give the real
+path of the directory. Write it without a final `/`, which `__dir__` does not
+have.
+
+Only the paths in the program change. The compiler opens each file, and names it
+in its own messages, by its real path, and so does the linker for an `ffi_lib`
+path made of `__dir__`. A `require` of a path computed at run time finds the
+program's files under their new paths: a path made of `__dir__`, or found on
+`$LOAD_PATH`, works as before; one relative to the current directory finds none.
